@@ -6,8 +6,6 @@ const vid = "/video/vdo.mp4"
 
 const RelatedVideos = ({videos}: any) => {
 
-    // console.log(videos)
-
     return (
         <div>
         {videos.map((video: any)=>(

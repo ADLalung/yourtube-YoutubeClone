@@ -13,15 +13,37 @@ import { formatDistanceToNow } from "date-fns";
 import { useUser } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/axiosinstance";
 
-const VideoInfo = ({ video }: any) => {
+const VideoInfo = ({ video, download }: any) => {
   const [likes, setlikes] = useState(video.Like || 0);
   const [dislikes, setDislikes] = useState(video.Dislike || 0);
   const [isLiked, setIsLiked] = useState(false)
   const [isDisliked, setIsDisliked] = useState(false)
   const [showFullDescription, setShowFullDescription] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
   const { user } = useUser();
   const [isWatchLater, setIsWatchLater] = useState(false)
-  const [download, setDownload] = useState(false)
+
+  const handleDownloadClick = async () => {
+    if (!user) {
+      alert("Please login first to download videos!");
+      return;
+    }
+
+    if (!video?._id || typeof download !== "function") {
+      alert("Video is not ready yet. Please try again.");
+      return;
+    }
+
+    try {
+      setIsDownloading(true);
+      await download();
+    } catch (error) {
+      console.error("Download failed:", error);
+      alert("Download failed");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   useEffect(() => {
     setlikes(video.Like || 0);
@@ -71,7 +93,7 @@ const VideoInfo = ({ video }: any) => {
       console.log(error)
     }
   };
-  const handleWatchLater = async () => {
+  const handleWatchLater = async() => {
     try {
       const res = await axiosInstance.post(`/watch/${video._id}`, {
         userId: user?._id,
@@ -175,12 +197,11 @@ const VideoInfo = ({ video }: any) => {
             variant="ghost"
             size="sm"
             className="bg-gray-100 rounded-full"
-            onClick={() => {
-              if (user) setDownload((prev: any) => !prev);
-              else alert("Please login first to download videos!");
-            }}
+            disabled={isDownloading}
+            onClick={handleDownloadClick}
           >
-            <Download className="w-5 h-5 mr-2" />Download
+            <Download className="w-5 h-5 mr-2" />
+            {isDownloading ? "Preparing..." : "Download"}
           </Button>
           <Button
             variant="ghost"

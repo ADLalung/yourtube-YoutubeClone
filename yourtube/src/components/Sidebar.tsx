@@ -15,10 +15,10 @@ import { Button } from "./ui/button";
 import { useUser } from "@/lib/AuthContext";
 import Channeldialogue from "./Channeldialogue";
 
-const Sidebar = ({isOpen, download}:any) => {
+const Sidebar = ({isOpen}: any) => {
   const { user } = useUser();
-
   const [isdialogeopen, setisdialogeopen] = useState(false);
+
   return (
     <aside className={`shrink-0 overflow-hidden whitespace-nowrap transition-all duration-300 ${isOpen ? 'w-44' : 'w-16'}`}>
       <nav className="space-y-1 p-2">
@@ -62,25 +62,19 @@ const Sidebar = ({isOpen, download}:any) => {
                   <span className={isOpen ? '' : 'hidden'}>Watch later</span>
                 </Button>
               </Link>
+              <Link href="/downloads" className="block">
+                <Button variant="ghost" className={`h-11 w-full ${isOpen ? 'justify-start px-3' : 'justify-center px-0'}`}>
+                  <Download className={`h-5 w-5 shrink-0 ${isOpen ? 'mr-3' : ''}`} />
+                  <span className={isOpen ? '' : 'hidden'}>Downloads</span>
+                </Button>
+              </Link>
               {user?.channelname ? (
-                <>
-                <Link href={`/channel/${user.id}`} className="block">
+                <Link href={`/channel/${user?._id}`} className="block">
                   <Button variant="ghost" className={`h-11 w-full ${isOpen ? 'justify-start px-3' : 'justify-center px-0'}`}>
                     <User className={`h-5 w-5 shrink-0 ${isOpen ? 'mr-3' : ''}`} />
                     <span className={isOpen ? '' : 'hidden'}>Your channel</span>
                   </Button>
                 </Link>
-
-                <Link href="/downloads" className="block">
-                  <Button variant="ghost" 
-                    className={`h-11 w-full ${isOpen ? 'justify-start px-3' : 'justify-center px-0'}`}
-                    onClick={()=>{download}}
-                  >
-                    <Download className={`h-5 w-5 shrink-0 ${isOpen ? 'mr-3' : ''}`} />
-                    <span className={isOpen ? '' : 'hidden'}>Downloads</span>
-                  </Button>
-                </Link>
-                </>
               ) : (
                 <div className={`py-2 ${isOpen ? 'px-1' : 'px-0'}`}>
                   <Button

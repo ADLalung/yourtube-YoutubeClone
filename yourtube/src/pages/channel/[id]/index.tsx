@@ -2,30 +2,26 @@ import ChannelHeader from "@/components/ChannelHeader";
 import Channeltabs from "@/components/Channeltabs";
 import ChannelVideos from "@/components/ChannelVideos";
 import VideoUploader from "@/components/VideoUploader";
+import DownloadedContent from "@/components/DownloadedContent";
 import { useUser } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/axiosinstance";
-import { notFound } from "next/navigation";
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 
 const index = () => {
-  const router = useRouter()
-  const { id } = router.query
-  const { user } = useUser()
-  // const user: any = {
-  //   id: "1",
-  //   name: "John Doe",
-  //   email: "john@example.com",
-  //   image: "https://github.com/shadcn.png?height=32&width=32",
-  // };
+  const router = useRouter();
+  const { id } = router.query;
+  const { user } = useUser();
 
-  const [videos, setvideo] = useState<any>([]);
+  const [videos, setvideo] = useState<any[]>([]);
   const [loading, setloading] = useState(true);
+  const [activeTab, setActiveTab] = useState<string>("videos");
+
   useEffect(() => {
     const fetchvideo = async () => {
       try {
         const res = await axiosInstance.get("/video/getall");
-        setvideo(res.data);
+        setvideo(res.data || []);
       } catch (error) {
         console.log(error);
       } finally {
@@ -35,56 +31,51 @@ const index = () => {
     fetchvideo();
   }, []);
 
-  
-  try {
-    let channel = user;
-   
-    // const videos = [
-    //   {
-    //     _id: "1",
-    //     videotitle: "Amazing Nature Documentary",
-    //     filename: "nature-doc.mp4",
-    //     filetype: "video/mp4",
-    //     filepath: "/videos/nature-doc.mp4",
-    //     filesize: "500MB",
-    //     videochanel: "Nature Channel",
-    //     Like: 1250,
-    //     views: 45000,
-    //     uploader: "nature_lover",
-    //     createdAt: new Date().toISOString(),
-    //   },
-    //   {
-    //     _id: "2",
-    //     videotitle: "Cooking Tutorial: Perfect Pasta",
-    //     filename: "pasta-tutorial.mp4",
-    //     filetype: "video/mp4",
-    //     filepath: "/videos/pasta-tutorial.mp4",
-    //     filesize: "300MB",
-    //     videochanel: "Chef's Kitchen",
-    //     Like: 890,
-    //     views: 23000,
-    //     uploader: "chef_master",
-    //     createdAt: new Date(Date.now() - 86400000).toISOString(),
-    //   },
-    // ];
-    return (
-      <div className="flex-1 min-h-screen bg-white">
-        <div className="max-w-full mx-auto">
-          <ChannelHeader channel={channel} user={user} />
-          <Channeltabs />
-          <div className="px-4 pb-8">
-            <VideoUploader channelId={id} channelName={channel?.channelname} />
+  const isOwner = Boolean(user && user._id && id && String(user._id) === String(id));
+  const channel = user;
+
+  return (
+    <div className="flex-1 min-h-screen bg-white">
+      <div className="max-w-full mx-auto">
+        <ChannelHeader channel={channel} user={user} />
+        <Channeltabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          isOwner={isOwner}
+        />
+        
+        {activeTab === "videos" && (
+          <>
+            {isOwner && (
+              <div className="px-4 py-4">
+                <VideoUploader channelId={id as string} channelName={channel?.channelname} />
+              </div>
+            )}
+            <div className="px-4 pb-8">
+              <ChannelVideos videos={videos} />
+            </div>
+          </>
+        )}
+
+        {activeTab === "downloads" && isOwner && (
+          <div className="px-6 py-6 max-w-4xl">
+            <h2 className="text-xl font-bold mb-4">Your Downloads</h2>
+            <DownloadedContent />
           </div>
-          <div className="px-4 pb-8">
-            <ChannelVideos videos={videos} />
+        )}
+
+        {activeTab === "about" && (
+          <div className="px-6 py-6 max-w-2xl space-y-4">
+            <h2 className="text-xl font-bold">About {channel?.name || "Channel"}</h2>
+            <p className="text-gray-700 whitespace-pre-wrap">{channel?.description || "No description provided."}</p>
+            <div className="border-t pt-4 text-sm text-gray-500">
+              <p>Joined {channel?.joinedon ? new Date(channel.joinedon).toLocaleDateString() : "Recently"}</p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
-    );
-  } catch (error) {
-    console.error("Error fetching channel data:", error)
-   
-  }
-}
+    </div>
+  );
+};
 
 export default index;
