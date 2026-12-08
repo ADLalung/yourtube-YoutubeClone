@@ -92,8 +92,10 @@ const Header = ({ onMenuClick }: any) => {
     const next = current === "light" ? "dark" : "light";
     setTheme(next);
     if (user) {
-      await updateUserTheme(next, "manual");
-      toast.success(`Theme switched to ${next} mode and saved to your profile`);
+      const saved = await updateUserTheme(next, "manual");
+      if (saved) {
+        toast.success(`Theme switched to ${next} mode and saved to your profile`);
+      }
     } else {
       toast.success(`Theme switched to ${next} mode`);
     }

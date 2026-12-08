@@ -147,6 +147,12 @@ export const login = async (req, res) => {
     return res.status(400).json({ message: "Email is required" });
   }
 
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      message: "Database is not connected. Please check DB_URL and MongoDB Atlas network access.",
+    });
+  }
+
   const normalizedEmail = String(email).trim().toLowerCase();
 
   try {
@@ -330,6 +336,14 @@ export const login = async (req, res) => {
         loginRecord,
       });
 
+    if (!dispatchResult?.success) {
+      loginRecord.status = "otp_failed";
+      await loginRecord.save();
+      return res.status(502).json({
+        message: `Could not send verification ${channel === "sms" ? "SMS" : "email"}: ${dispatchResult?.error || "Provider error"}. Please check server SMTP/SMS configuration.`,
+      });
+    }
+
     loginRecord.otpChannel = channel;
     loginRecord.otpDestination = maskedDestination;
     await loginRecord.save();
@@ -346,7 +360,8 @@ export const login = async (req, res) => {
     });
 
     const includeDevPreview =
-      process.env.NODE_ENV !== "production" && dispatchResult?.simulated;
+      Boolean(dispatchResult?.simulated) &&
+      process.env.DISABLE_SIMULATED_OTP_PREVIEW !== "true";
 
     return res.status(200).json({
       requiresOtp: true,
@@ -613,6 +628,12 @@ export const resendOtp = async (req, res) => {
       loginRecord,
     });
 
+    if (!dispatched.dispatchResult?.success) {
+      return res.status(502).json({
+        message: `Could not resend verification ${dispatched.channel === "sms" ? "SMS" : "email"}: ${dispatched.dispatchResult?.error || "Provider error"}.`,
+      });
+    }
+
     challenge.otpHash = hashOtp(challengeToken, otp);
     challenge.channel = dispatched.channel;
     challenge.destination = dispatched.destination;
@@ -627,7 +648,8 @@ export const resendOtp = async (req, res) => {
     await loginRecord.save();
 
     const includeDevPreview =
-      process.env.NODE_ENV !== "production" && dispatched.dispatchResult?.simulated;
+      Boolean(dispatched.dispatchResult?.simulated) &&
+      process.env.DISABLE_SIMULATED_OTP_PREVIEW !== "true";
 
     return res.status(200).json({
       success: true,

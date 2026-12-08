@@ -1,4 +1,10 @@
-import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from "firebase/auth";
 import { useState, useEffect, useContext, createContext, useCallback } from "react";
 import { provider, auth } from "./firebase";
 import axiosInstance from "./axiosinstance";
@@ -129,10 +135,34 @@ export const UserProvider = ({ children }) => {
     return () => window.removeEventListener("yourtube:session-revoked", handleRevoked);
   }, [clearLocalSession]);
 
-  // Keep Firebase auth listener clean without triggering duplicate login calls on refresh
+  // Keep Firebase auth listener clean without triggering duplicate login calls on refresh,
+  // and complete any pending signInWithRedirect flow if popup was blocked.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, () => {});
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          const firebaseuser = result.user;
+          return performBackendLogin({
+            email: firebaseuser.email,
+            name: firebaseuser.displayName,
+            image: firebaseuser.photoURL || "https://github.com/shadcn.png",
+            authMethod: "google",
+          });
+        }
+      })
+      .catch((error) => {
+        if (error?.code && error.code !== "auth/no-auth-event") {
+          console.error("Firebase redirect sign-in error:", error);
+          toast.error(
+            error.code === "auth/unauthorized-domain"
+              ? `Domain "${window.location.hostname}" is not authorized in Firebase Console. Please add it to Authorized Domains or sign in with email.`
+              : `Sign in failed: ${error.message || "Unknown error"}`
+          );
+        }
+      });
     return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const refreshUser = async () => {
@@ -215,11 +245,29 @@ export const UserProvider = ({ children }) => {
         authMethod: "google",
       });
     } catch (error) {
-      console.error("Sign-in error:", error.message);
-      toast.error(
-        "Sign in failed: " +
-          (error.response?.data?.message || error.message || "Unknown error")
-      );
+      if (
+        error?.code === "auth/popup-blocked" ||
+        error?.code === "auth/operation-not-supported-in-this-browser"
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectError) {
+          console.error("Redirect sign-in error:", redirectError);
+        }
+      }
+
+      console.error("Sign-in error:", error?.code || error?.message);
+      let friendlyMsg =
+        error?.response?.data?.message || error?.message || "Unknown error";
+
+      if (error?.code === "auth/unauthorized-domain") {
+        friendlyMsg = `This domain (${typeof window !== "undefined" ? window.location.hostname : "current host"}) is not authorized in Firebase Auth. Add it in Firebase Console -> Authorized domains, or use Email Sign-In below.`;
+      } else if (error?.code === "auth/popup-closed-by-user") {
+        friendlyMsg = "Google sign-in popup was closed before completing.";
+      }
+
+      toast.error("Sign in failed: " + friendlyMsg);
     } finally {
       setIsLoading(false);
     }

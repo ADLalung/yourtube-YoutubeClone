@@ -10,10 +10,14 @@ export const createTransporter = async () => {
   if (cachedTransporter) return cachedTransporter;
 
   if (isRealEmailConfigured()) {
+    const port = Number(process.env.EMAIL_PORT) || 587;
     cachedTransporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST || "smtp.gmail.com",
-      port: Number(process.env.EMAIL_PORT) || 587,
-      secure: false,
+      port,
+      secure: port === 465,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS,
@@ -23,13 +27,29 @@ export const createTransporter = async () => {
     return cachedTransporter;
   }
 
-  // Fallback: development / test mode transporter
+  // Fallback: simulated/test mode transporter when SMTP credentials are not configured
+  if (process.env.NODE_ENV === "production") {
+    transporterMode = "simulated";
+    cachedTransporter = {
+      sendMail: async (options) => {
+        console.log("=== EMAIL SENT (SIMULATED - NO SMTP CONFIGURED) ===");
+        console.log("To:", options.to);
+        console.log("Subject:", options.subject);
+        return { messageId: "simulated_" + Date.now() };
+      },
+    };
+    return cachedTransporter;
+  }
+
   try {
     const testAccount = await nodemailer.createTestAccount();
     cachedTransporter = nodemailer.createTransport({
       host: "smtp.ethereal.email",
       port: 587,
       secure: false,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: {
         user: testAccount.user,
         pass: testAccount.pass,

@@ -29,6 +29,14 @@ app.get("/", (req, res) => {
   res.send("YourTube backend API is running with Razorpay & Subscription features enabled");
 });
 
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    dbConnected: mongoose.connection.readyState === 1,
+    readyState: mongoose.connection.readyState,
+  });
+});
+
 app.use(bodyParser.json());
 app.use("/user", userroutes);
 app.use("/video", videoroutes);
