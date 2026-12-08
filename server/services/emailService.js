@@ -3,13 +3,104 @@ import nodemailer from "nodemailer";
 let cachedTransporter = null;
 let transporterMode = "unknown";
 
+const parseFromAddress = (rawFrom = "") => {
+  const match = String(rawFrom).match(/^\s*"?([^"<]*)"?\s*<([^>]+)>\s*$/);
+  if (match) {
+    return {
+      name: match[1].trim() || "YourTube",
+      email: match[2].trim(),
+    };
+  }
+  const trimmed = String(rawFrom).trim();
+  return {
+    name: "YourTube",
+    email: trimmed || process.env.EMAIL_FROM || "no-reply@yourtube.com",
+  };
+};
+
 export const isRealEmailConfigured = () =>
-  Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+  Boolean(
+    process.env.BREVO_API_KEY ||
+      process.env.RESEND_API_KEY ||
+      (process.env.EMAIL_USER && process.env.EMAIL_PASS)
+  );
 
 export const createTransporter = async () => {
   if (cachedTransporter) return cachedTransporter;
 
-  if (isRealEmailConfigured()) {
+  // 1. Brevo HTTP API (HTTPS port 443 - works on Render free tier where SMTP ports are blocked)
+  if (process.env.BREVO_API_KEY) {
+    transporterMode = "brevo";
+    cachedTransporter = {
+      sendMail: async (options) => {
+        const sender = parseFromAddress(options.from);
+        const senderEmail = process.env.EMAIL_FROM || sender.email;
+        const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: {
+            accept: "application/json",
+            "content-type": "application/json",
+            "api-key": process.env.BREVO_API_KEY,
+          },
+          body: JSON.stringify({
+            sender: { name: sender.name, email: senderEmail },
+            to: [{ email: options.to }],
+            subject: options.subject,
+            ...(options.html ? { htmlContent: options.html } : {}),
+            ...(options.text ? { textContent: options.text } : {}),
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(
+            data?.message || `Brevo API error (${resp.status})`
+          );
+        }
+        return { messageId: data.messageId || `brevo_${Date.now()}` };
+      },
+    };
+    return cachedTransporter;
+  }
+
+  // 2. Resend HTTP API (HTTPS port 443)
+  if (process.env.RESEND_API_KEY) {
+    transporterMode = "resend";
+    cachedTransporter = {
+      sendMail: async (options) => {
+        const resp = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: process.env.EMAIL_FROM
+              ? `YourTube <${process.env.EMAIL_FROM}>`
+              : options.from,
+            to: Array.isArray(options.to) ? options.to : [options.to],
+            subject: options.subject,
+            ...(options.html ? { html: options.html } : {}),
+            ...(options.text ? { text: options.text } : {}),
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(
+            data?.message || `Resend API error (${resp.status})`
+          );
+        }
+        return { messageId: data.id || `resend_${Date.now()}` };
+      },
+    };
+    return cachedTransporter;
+  }
+
+  // 3. Nodemailer SMTP (for environments where outbound SMTP port 587/465 is open)
+  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
     const port = Number(process.env.EMAIL_PORT) || 587;
     cachedTransporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST || "smtp.gmail.com",
