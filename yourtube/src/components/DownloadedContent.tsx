@@ -112,12 +112,18 @@ export default function DownloadedContent() {
           <div className="mb-6 p-4 bg-gray-50 rounded-lg border">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <Crown className="w-4 h-4" />
-                <span className="font-medium text-sm">
+                <Crown className="w-4 h-4 text-amber-600" />
+                <span className="font-semibold text-sm">
                   {quota.subscriptionTier} Plan
                 </span>
+                <Link
+                  href="/subscriptions"
+                  className="text-xs text-red-600 font-bold hover:underline ml-2"
+                >
+                  Upgrade Limits →
+                </Link>
               </div>
-              <span className="text-sm text-gray-600">
+              <span className="text-sm text-gray-600 font-medium">
                 {quota.remaining} / {quota.dailyLimit} downloads remaining today
               </span>
             </div>
@@ -150,12 +156,18 @@ export default function DownloadedContent() {
         <div className="p-4 bg-gray-50 rounded-lg border">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Crown className="w-4 h-4" />
-              <span className="font-medium text-sm">
+              <Crown className="w-4 h-4 text-amber-600" />
+              <span className="font-semibold text-sm">
                 {quota.subscriptionTier} Plan
               </span>
+              <Link
+                href="/subscriptions"
+                className="text-xs text-red-600 font-bold hover:underline ml-2"
+              >
+                Upgrade Limits →
+              </Link>
             </div>
-            <span className="text-sm text-gray-600">
+            <span className="text-sm text-gray-600 font-medium">
               {quota.remaining} / {quota.dailyLimit} downloads remaining today
             </span>
           </div>

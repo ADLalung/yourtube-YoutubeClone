@@ -1,4 +1,5 @@
-import { Check, FileVideo, Upload, X } from "lucide-react";
+"use client";
+import { Check, FileVideo, Upload, X, Crown, BookOpen } from "lucide-react";
 import React, { ChangeEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
@@ -12,8 +13,13 @@ const VideoUploader = ({ channelId, channelName }: any) => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoTitle, setVideoTitle] = useState("");
+  const [isPremium, setIsPremium] = useState(false);
+  const [minTier, setMinTier] = useState<"Bronze" | "Silver" | "Gold">("Bronze");
+  const [isCourse, setIsCourse] = useState(false);
+  const [courseTitle, setCourseTitle] = useState("");
   const [uploadComplete, setUploadComplete] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handlefilechange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
@@ -33,9 +39,14 @@ const VideoUploader = ({ channelId, channelName }: any) => {
       }
     }
   };
+
   const resetForm = () => {
     setVideoFile(null);
     setVideoTitle("");
+    setIsPremium(false);
+    setMinTier("Bronze");
+    setIsCourse(false);
+    setCourseTitle("");
     setIsUploading(false);
     setUploadProgress(0);
     setUploadComplete(false);
@@ -43,11 +54,14 @@ const VideoUploader = ({ channelId, channelName }: any) => {
       fileInputRef.current.value = "";
     }
   };
+
   const cancelUpload = () => {
     if (isUploading) {
       toast.error("Your video upload has been cancelled");
     }
+    resetForm();
   };
+
   const handleUpload = async () => {
     if (!videoFile || !videoTitle.trim()) {
       toast.error("Please provide file and title");
@@ -58,14 +72,19 @@ const VideoUploader = ({ channelId, channelName }: any) => {
     formdata.append("videotitle", videoTitle);
     formdata.append("videochanel", channelName);
     formdata.append("uploader", channelId);
-    console.log(formdata)
+    formdata.append("isPremium", String(isPremium));
+    formdata.append("minTier", isPremium ? minTier : "Free");
+    formdata.append("isCourse", String(isCourse));
+    formdata.append("courseTitle", courseTitle);
+    formdata.append("category", isCourse ? "Courses" : isPremium ? "Premium Exclusive" : "All");
+
     try {
       setIsUploading(true);
       setUploadProgress(0);
-      const res = await axiosInstance.post("/video/upload", formdata, {
-         headers: {
-    "Content-Type": "multipart/form-data",
-  },
+      await axiosInstance.post("/video/upload", formdata, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
         onUploadProgress: (progresEvent: any) => {
           const progress = Math.round(
             (progresEvent.loaded * 100) / progresEvent.total
@@ -73,7 +92,7 @@ const VideoUploader = ({ channelId, channelName }: any) => {
           setUploadProgress(progress);
         },
       });
-      toast.success("Upload successfully");
+      toast.success("Video uploaded successfully!");
       resetForm();
     } catch (error) {
       console.error("Error uploading video:", error);
@@ -82,6 +101,7 @@ const VideoUploader = ({ channelId, channelName }: any) => {
       setIsUploading(false);
     }
   };
+
   return (
     <div className="bg-gray-50 rounded-lg p-6">
       <h2 className="text-xl font-semibold mb-4">Upload a video</h2>
@@ -93,15 +113,9 @@ const VideoUploader = ({ channelId, channelName }: any) => {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="w-12 h-12 mx-auto text-gray-400 mb-2" />
-            <p className="text-lg font-medium">
-              Drag and drop video files to upload
-            </p>
-            <p className="text-sm text-gray-500 mt-1">
-              or click to select files
-            </p>
-            <p className="text-xs text-gray-400 mt-4">
-              MP4, WebM, MOV or AVI • Up to 100MB
-            </p>
+            <p className="text-lg font-medium">Drag and drop video files to upload</p>
+            <p className="text-sm text-gray-500 mt-1">or click to select files</p>
+            <p className="text-xs text-gray-400 mt-4">MP4, WebM, MOV or AVI • Up to 100MB</p>
             <input
               type="file"
               ref={fileInputRef}
@@ -143,8 +157,75 @@ const VideoUploader = ({ channelId, channelName }: any) => {
                   onChange={(e) => setVideoTitle(e.target.value)}
                   placeholder="Add a title that describes your video"
                   disabled={isUploading || uploadComplete}
-                  className="mt-1"
+                  className="mt-1 bg-white"
                 />
+              </div>
+
+              {/* Premium Video Configuration */}
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="isPremiumCheck"
+                    checked={isPremium}
+                    onChange={(e) => setIsPremium(e.target.checked)}
+                    className="rounded text-amber-600 focus:ring-amber-500 w-4 h-4"
+                  />
+                  <Label htmlFor="isPremiumCheck" className="font-bold text-amber-900 flex items-center gap-1 cursor-pointer">
+                    <Crown className="w-3.5 h-3.5 text-amber-600" />
+                    Lock as Premium Subscriber-Only Video
+                  </Label>
+                </div>
+
+                {isPremium && (
+                  <div className="space-y-2 pl-6">
+                    <Label className="text-gray-700">Minimum Required Subscription Tier</Label>
+                    <div className="flex gap-2">
+                      {(["Bronze", "Silver", "Gold"] as const).map((tier) => (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => setMinTier(tier)}
+                          className={`px-3 py-1 rounded text-xs font-semibold border transition ${
+                            minTier === tier
+                              ? "bg-amber-600 text-white border-amber-600"
+                              : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                          }`}
+                        >
+                          {tier}+
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Course Configuration */}
+              <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-lg space-y-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="isCourseCheck"
+                    checked={isCourse}
+                    onChange={(e) => setIsCourse(e.target.checked)}
+                    className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                  />
+                  <Label htmlFor="isCourseCheck" className="font-bold text-blue-900 flex items-center gap-1 cursor-pointer">
+                    <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+                    Tag as Exclusive Course / Masterclass
+                  </Label>
+                </div>
+
+                {isCourse && (
+                  <div className="pl-6">
+                    <Input
+                      placeholder="Course name or curriculum title (e.g. Next.js 16 Masterclass)"
+                      value={courseTitle}
+                      onChange={(e) => setCourseTitle(e.target.value)}
+                      className="bg-white text-xs mt-1"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -158,19 +239,18 @@ const VideoUploader = ({ channelId, channelName }: any) => {
               </div>
             )}
 
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-3 pt-2">
               {!uploadComplete && (
                 <>
-                  <Button onClick={cancelUpload} disabled={uploadComplete}>
+                  <Button variant="outline" onClick={cancelUpload} disabled={uploadComplete}>
                     Cancel
                   </Button>
                   <Button
                     onClick={handleUpload}
-                    disabled={
-                      isUploading || !videoTitle.trim() || uploadComplete
-                    }
+                    disabled={isUploading || !videoTitle.trim() || uploadComplete}
+                    className="bg-red-600 hover:bg-red-700 text-white"
                   >
-                    {isUploading ? "Uploading..." : "Upload"}
+                    {isUploading ? "Uploading..." : "Upload Video"}
                   </Button>
                 </>
               )}

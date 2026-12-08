@@ -1,7 +1,17 @@
 "use strict";
 import multer from "multer"
+import fs from "fs"
+
+// Ensure uploads directory exists (prevents ENOENT error on Render or fresh deploys)
+if (!fs.existsSync("uploads")) {
+  fs.mkdirSync("uploads", { recursive: true });
+}
+
 const storage = multer.diskStorage({
   destination: (req, res, cb) => {
+    if (!fs.existsSync("uploads")) {
+      fs.mkdirSync("uploads", { recursive: true });
+    }
     cb(null, "uploads")
   },
   filename: (req, file, cb) => {

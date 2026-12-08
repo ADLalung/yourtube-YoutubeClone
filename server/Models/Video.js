@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+
 const videoSchema = mongoose.Schema(
   {
     videotitle: { type: String, required: true },
@@ -10,6 +11,19 @@ const videoSchema = mongoose.Schema(
     Like: { type: Number, default: 0 },
     views: { type: Number, default: 0 },
     uploader: { type: String },
+    isPremium: { type: Boolean, default: false },
+    minTier: {
+      type: String,
+      enum: ["Free", "Bronze", "Silver", "Gold"],
+      default: "Free",
+    },
+    isCourse: { type: Boolean, default: false },
+    courseTitle: { type: String, default: "" },
+    previewDuration: { type: Number, default: 30 }, // In seconds
+    resolutionsAvailable: {
+      type: [String],
+      default: ["360p", "480p", "720p", "1080p"],
+    },
   },
   {
     timestamps: true,

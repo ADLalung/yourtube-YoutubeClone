@@ -1,74 +1,111 @@
-import express from 'express'
-import cors from 'cors'
-import dotenv from 'dotenv'
-import bodyParser from 'body-parser'
-import mongoose from 'mongoose'
-import userroutes from './routes/auth.js'
-import videoroutes from './routes/video.js'
-import path from "path"
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import bodyParser from 'body-parser';
+import mongoose from 'mongoose';
+import path from "path";
 
-import likeroutes from './routes/like.js'
-import watchlaterroutes from './routes/watchlater.js'
-import historyroutes from './routes/history.js'
-import commentroutes from './routes/comment.js'
-import downloadroutes from './routes/download.js'
-import Subscription from './Models/Subscription.js'
+import userroutes from './routes/auth.js';
+import videoroutes from './routes/video.js';
+import likeroutes from './routes/like.js';
+import watchlaterroutes from './routes/watchlater.js';
+import historyroutes from './routes/history.js';
+import commentroutes from './routes/comment.js';
+import downloadroutes from './routes/download.js';
+import subscriptionroutes from './routes/subscription.js';
+import User from './Models/Auth.js';
+import { ensurePlansInDb } from './controllers/subscription.js';
 
-dotenv.config()
-const app=express()
+dotenv.config();
+const app = express();
 
-const ensureDefaultSubscriptions = async () => {
-  const tiers = [
-    { tierName: 'Free', dailyLimit: 1, monthlyLimit: 30, maxDevices: 1 },
-    { tierName: 'Bronze', dailyLimit: 10, monthlyLimit: 300, maxDevices: 2 },
-    { tierName: 'Silver', dailyLimit: 30, monthlyLimit: 900, maxDevices: 5 },
-    { tierName: 'Gold', dailyLimit: 999, monthlyLimit: 30000, maxDevices: 10 },
-  ];
+app.set("trust proxy", true);
+app.use(cors());
+app.use(express.json({ limit: "30mb" }));
+app.use(express.urlencoded({ limit: "30mb", extended: true }));
+app.use("/uploads", express.static(path.join("uploads")));
 
-  for (const tier of tiers) {
-    await Subscription.updateOne(
-      { tierName: tier.tierName },
-      { $set: { dailyLimit: tier.dailyLimit, monthlyLimit: tier.monthlyLimit, maxDevices: tier.maxDevices } },
-      { upsert: true }
-    );
+app.get("/", (req, res) => {
+  res.send("YourTube backend API is running with Razorpay & Subscription features enabled");
+});
+
+app.use(bodyParser.json());
+app.use("/user", userroutes);
+app.use("/video", videoroutes);
+app.use("/like", likeroutes);
+app.use("/watch", watchlaterroutes);
+app.use("/history", historyroutes);
+app.use("/comment", commentroutes);
+app.use("/download", downloadroutes);
+app.use("/downloads", downloadroutes);
+app.use("/subscription", subscriptionroutes);
+
+// Automated Subscription Lifecycle Management:
+// Checks for expired subscriptions and downgrades them to Free while preserving all watch history and data
+const runSubscriptionLifecycleCheck = async () => {
+  try {
+    const now = new Date();
+    const expiredCount = await User.countDocuments({
+      subscriptionTier: { $ne: "Free" },
+      subscriptionExpiresAt: { $lt: now },
+    });
+
+    if (expiredCount > 0) {
+      console.log(`[Lifecycle Manager] Found ${expiredCount} expired subscriptions. Performing automatic downgrade to Free...`);
+      await User.updateMany(
+        {
+          subscriptionTier: { $ne: "Free" },
+          subscriptionExpiresAt: { $lt: now },
+        },
+        {
+          $set: {
+            subscriptionTier: "Free",
+            subscriptionStatus: "expired",
+            autoRenew: false,
+          },
+        }
+      );
+      console.log(`[Lifecycle Manager] Successfully downgraded ${expiredCount} expired subscriptions to Free (user history preserved).`);
+    }
+  } catch (err) {
+    console.error("[Lifecycle Manager] Error executing subscription lifecycle job:", err.message);
   }
 };
 
-app.use(cors())
-app.use(express.json({ limit:"30mb", extended:true }))
-app.use(express.urlencoded({ limit:"30mb", extended:true }))
-app.use("/uploads", express.static(path.join("uploads")))
+const PORT = process.env.PORT || 5000;
+const DBURL = process.env.DB_URL;
 
-app.get("/",(req,res)=>{
-    res.send("Your tube backend is working")
-})
+console.log("Attempting to connect to MongoDB:", DBURL ? "✓ DB_URL found" : "✗ DB_URL missing");
 
-app.use(bodyParser.json())
-app.use("/user", userroutes)
-app.use("/video", videoroutes)
-app.use("/like", likeroutes)
-app.use("/watch", watchlaterroutes)
-app.use("/history", historyroutes)
-app.use("/comment", commentroutes)
-app.use("/download", downloadroutes)
-app.use("/downloads", downloadroutes)
+if (DBURL) {
+  mongoose
+    .connect(DBURL, {
+      serverSelectionTimeoutMS: 30000,
+      socketTimeoutMS: 30000,
+      connectTimeoutMS: 30000,
+    })
+    .then(async () => {
+      console.log("✓ MongoDB connected successfully");
+      await ensurePlansInDb();
+      console.log("✓ Subscription tiers & pricing matrix ensured in database");
 
-const PORT = process.env.PORT || 5000
-const DBURL = process.env.DB_URL
+      // Run lifecycle check at startup, then every hour
+      await runSubscriptionLifecycleCheck();
+      setInterval(runSubscriptionLifecycleCheck, 60 * 60 * 1000);
 
-console.log("Attempting to connect to MongoDB:", DBURL ? "✓ DB_URL found" : "✗ DB_URL missing")
-
-mongoose.connect(DBURL, {
-    serverSelectionTimeoutMS: 30000,
-    socketTimeoutMS: 30000,
-    connectTimeoutMS: 30000
-}).then(async ()=>{
-    console.log("✓ MongoDB connected successfully")
-    await ensureDefaultSubscriptions();
-    console.log("✓ Subscription tiers ensured")
-    app.listen(PORT, "0.0.0.0", ()=>{console.log(`✓ Server running on port ${PORT}`)})
-}).catch((error)=>{
-    console.error("✗ MongoDB connection error:", error.message)
-    console.error("Full error:", error)
-    process.exit(1)
-})
+      app.listen(PORT, "0.0.0.0", () => {
+        console.log(`✓ Server running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error("✗ MongoDB connection error:", error.message);
+      console.error("Full error:", error);
+      process.exit(1);
+    });
+} else {
+  // If DB_URL is not set, still start express for local testing / mock routes if desired
+  console.warn("⚠️ Warning: DB_URL is not provided. Waiting for environment variables.");
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`✓ Server listening on port ${PORT} (Database pending connection)`);
+  });
+}
