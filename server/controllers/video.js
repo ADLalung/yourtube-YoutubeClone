@@ -1,6 +1,9 @@
 import fs from "fs";
 import path from "path";
 import video from "../Models/Video.js";
+import like from "../Models/Like.js";
+import watchlater from "../Models/Watchlater.js";
+import history from "../Models/History.js";
 
 export const uploadvideo = async (req, res) => {
   if (req.file === undefined) {
@@ -59,6 +62,11 @@ export const deletevideo = async (req, res) => {
     }
 
     await video.findByIdAndDelete(id);
+    await Promise.all([
+      like.deleteMany({ videoid: id }),
+      watchlater.deleteMany({ videoid: id }),
+      history.deleteMany({ videoid: id }),
+    ]);
 
     if (existing.filepath) {
       const resolvedPath = path.resolve(existing.filepath);

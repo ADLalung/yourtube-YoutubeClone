@@ -55,12 +55,14 @@ export default function DownloadedContent() {
   const { user } = useUser();
 
   useEffect(() => {
-    if (user) {
+    if (user?._id) {
       loadDownloads();
     } else {
-      setLoading(true);
+      setDownloads([]);
+      setQuota(null);
+      setLoading(false);
     }
-  }, [user]);
+  }, [user?._id]);
 
   const loadDownloads = async () => {
     if (!user) return;
@@ -187,7 +189,9 @@ export default function DownloadedContent() {
       </div>
 
       <div className="space-y-4">
-        {downloads.map((item) => (
+        {downloads
+          .filter((item) => Boolean(item?.videoid?._id))
+          .map((item) => (
           <div key={item._id} className="flex gap-4 group">
             <Link href={`/watch/${item.videoid?._id}`} className="flex-shrink-0">
               <div className="relative w-40 aspect-video bg-gray-100 rounded overflow-hidden">

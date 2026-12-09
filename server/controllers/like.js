@@ -34,7 +34,7 @@ export const getallLikedVideo = async (req, res) => {
         model: "videofiles",
       })
       .exec();
-    return res.status(200).json(likevideo)
+    return res.status(200).json(likevideo.filter((item) => Boolean(item.videoid)))
   } catch (error) {
     console.error(" error:", error)
     return res.status(500).json({ message: "Something went wrong" })
