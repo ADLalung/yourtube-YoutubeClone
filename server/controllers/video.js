@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import video from "../Models/Video.js";
 
 export const uploadvideo = async (req, res) => {
@@ -38,6 +40,38 @@ export const getallvideo = async (req, res) => {
     return res.status(200).send(files);
   } catch (error) {
     console.error(" error:", error);
+    return res.status(500).json({ message: "Something went wrong" });
+  }
+};
+
+export const deletevideo = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.body?.userId || req.query?.userId;
+
+    const existing = await video.findById(id);
+    if (!existing) {
+      return res.status(404).json({ message: "Video not found" });
+    }
+
+    if (existing.uploader && userId && String(existing.uploader) !== String(userId)) {
+      return res.status(403).json({ message: "You are not authorized to delete this video" });
+    }
+
+    await video.findByIdAndDelete(id);
+
+    if (existing.filepath) {
+      const resolvedPath = path.resolve(existing.filepath);
+      if (fs.existsSync(resolvedPath)) {
+        fs.unlink(resolvedPath, (err) => {
+          if (err) console.warn("Could not remove video file from disk:", err.message);
+        });
+      }
+    }
+
+    return res.status(200).json({ message: "Video deleted successfully", id });
+  } catch (error) {
+    console.error("Delete video error:", error);
     return res.status(500).json({ message: "Something went wrong" });
   }
 };

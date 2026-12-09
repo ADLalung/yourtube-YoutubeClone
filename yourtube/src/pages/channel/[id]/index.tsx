@@ -7,6 +7,7 @@ import { useUser } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/axiosinstance";
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 const index = () => {
   const router = useRouter();
@@ -34,6 +35,19 @@ const index = () => {
   const isOwner = Boolean(user && user._id && id && String(user._id) === String(id));
   const channel = user;
 
+  const handleDeleteVideo = async (videoId: string) => {
+    try {
+      await axiosInstance.delete(`/video/delete/${videoId}`, {
+        data: { userId: user?._id },
+      });
+      setvideo((prev) => prev.filter((v) => v._id !== videoId));
+      toast.success("Video deleted successfully");
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || "Failed to delete video";
+      toast.error(msg);
+    }
+  };
+
   return (
     <div className="flex-1 min-h-screen bg-background text-foreground">
       <div className="max-w-full mx-auto">
@@ -52,7 +66,11 @@ const index = () => {
               </div>
             )}
             <div className="px-4 pb-8">
-              <ChannelVideos videos={videos} />
+              <ChannelVideos
+                videos={videos}
+                isOwner={isOwner}
+                onDeleteVideo={handleDeleteVideo}
+              />
             </div>
           </>
         )}
