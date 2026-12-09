@@ -1,40 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/pages/api-reference/create-next-app).
+# YourTube Frontend (`yourtube/`)
 
-## Getting Started
+Next.js 16 (Pages Router) frontend for **YourTube**, featuring a custom HTML5 video player, real-time WebRTC video calling UI, creator channel management, live search, and Razorpay subscription checkout.
 
-First, run the development server:
+## Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev     # Start Next.js development server on http://localhost:3000
+npm run build   # Type-check and build production bundle (next build --webpack)
+npm run start   # Start production server
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Key Pages (`src/pages/`)
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+- `/` — Home feed with category tabs and video grid
+- `/watch/[id]` — Custom video player, theater mode, video info, comments, and related videos
+- `/channel/[id]` — Channel header, uploader with thumbnail capture, channel-scoped videos, and delete controls
+- `/search` — Live video search results
+- `/meeting` — Real-time WebRTC group video calls, screen share, chat, and host moderation
+- `/history`, `/liked`, `/watch-later`, `/downloads` — User-scoped video playlists and download quota tracker
+- `/subscriptions`, `/security`, `/moderation` — Plan upgrades, device/OTP security, and comment moderation
 
-[API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
-
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) instead of React pages.
-
-This project uses [`next/font`](https://nextjs.org/docs/pages/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn-pages-router) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/pages/building-your-application/deploying) for more details.
+For full-stack setup and backend environment details, see the root [README.md](../README.md).
