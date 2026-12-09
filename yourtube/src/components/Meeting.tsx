@@ -47,9 +47,23 @@ const ICE_SERVERS: RTCConfiguration = {
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun2.l.google.com:19302" },
-    { urls: "stun:stun3.l.google.com:19302" },
-    { urls: "stun:stun4.l.google.com:19302" },
+    {
+      urls: process.env.NEXT_PUBLIC_TURN_URL || "turn:openrelay.metered.ca:80",
+      username: process.env.NEXT_PUBLIC_TURN_USERNAME || "openrelayproject",
+      credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || "openrelayproject",
+    },
+    {
+      urls: "turn:openrelay.metered.ca:443",
+      username: process.env.NEXT_PUBLIC_TURN_USERNAME || "openrelayproject",
+      credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || "openrelayproject",
+    },
+    {
+      urls: "turn:openrelay.metered.ca:443?transport=tcp",
+      username: process.env.NEXT_PUBLIC_TURN_USERNAME || "openrelayproject",
+      credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || "openrelayproject",
+    },
   ],
+  iceCandidatePoolSize: 10,
 };
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "🎉", "👏", "🔥", "✋", "👀"];
@@ -233,7 +247,13 @@ const StreamTile = ({
       el.srcObject = stream;
     }
     if (stream) {
-      el.play().catch(() => {});
+      el.play().catch(() => {
+        // Fallback if browser blocks unmuted autoplay on remote stream
+        if (!isSelf && !el.muted) {
+          el.muted = true;
+          el.play().catch(() => {});
+        }
+      });
     }
     if (!isSelf && audioOutputId && typeof (el as HTMLVideoElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId === "function") {
       (el as HTMLVideoElement & { setSinkId: (id: string) => Promise<void> })
