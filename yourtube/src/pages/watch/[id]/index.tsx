@@ -16,6 +16,7 @@ const index = () => {
   const [currentVideo, setCurrentVideo] = useState<any>(null);
   const [allVideos, setAllVideos] = useState<any[]>([]);
   const [loading, setloading] = useState(true);
+  const [isTheater, setIsTheater] = useState(false);
 
   // Retrieve or generate a persistent deviceId for registered device tracking
   const getDeviceId = () => {
@@ -106,12 +107,41 @@ const index = () => {
     return <div>Video not found</div>;
   }
 
+  const currentIndex = allVideos.findIndex((v: any) => v._id === currentVideo._id);
+  const nextVideo =
+    allVideos.length > 1
+      ? allVideos[(currentIndex + 1) % allVideos.length]
+      : null;
+
+  const handleNextVideo = (nextId: string) => {
+    router.push(`/watch/${nextId}`);
+  };
+
   return (
     <div className="flex-1 min-h-screen bg-background text-foreground">
-      <div className="max-w-7xl mx-auto p-4">
+      <div className="max-w-7xl mx-auto p-4 space-y-4">
+        {isTheater && (
+          <div className="w-full">
+            <Videoplayer
+              video={currentVideo}
+              nextVideo={nextVideo}
+              onNextVideo={handleNextVideo}
+              isTheater={isTheater}
+              onToggleTheater={() => setIsTheater((prev) => !prev)}
+            />
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
-            <Videoplayer video={currentVideo} />
+            {!isTheater && (
+              <Videoplayer
+                video={currentVideo}
+                nextVideo={nextVideo}
+                onNextVideo={handleNextVideo}
+                isTheater={isTheater}
+                onToggleTheater={() => setIsTheater((prev) => !prev)}
+              />
+            )}
             <VideoInfo video={currentVideo} download={handleDownload} />
             <Comments videoId={id} />
           </div>
