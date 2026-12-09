@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import axiosInstance from "@/lib/axiosinstance";
 import { useUser } from "@/lib/AuthContext";
+import VideoThumbnail from "@/components/VideoThumbnail";
 
 function safeTimeAgo(value: unknown): string {
   if (!value) return "recently";
@@ -99,10 +100,7 @@ export default function HistoryContent() {
           <div key={item._id} className="flex gap-4 group">
             <Link href={`/watch/${item.videoid._id}`} className="flex-shrink-0">
               <div className="relative w-40 aspect-video bg-gray-100 rounded overflow-hidden">
-                <video
-                  src={`${process.env.NEXT_PUBLIC_BACKEND_URL}/${item.videoid?.filepath || ""}`}
-                  className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-200"
-                />
+                <VideoThumbnail video={item.videoid} />
               </div>
             </Link>
 

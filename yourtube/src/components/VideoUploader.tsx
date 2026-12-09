@@ -1,5 +1,5 @@
 "use client";
-import { Check, FileVideo, Upload, X, Crown, BookOpen } from "lucide-react";
+import { Check, FileVideo, Upload, X, Crown, BookOpen, Image as ImageIcon } from "lucide-react";
 import React, { ChangeEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "./ui/button";
@@ -17,8 +17,67 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
   const [minTier, setMinTier] = useState<"Bronze" | "Silver" | "Gold">("Bronze");
   const [isCourse, setIsCourse] = useState(false);
   const [courseTitle, setCourseTitle] = useState("");
+  const [thumbnail, setThumbnail] = useState("");
   const [uploadComplete, setUploadComplete] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbInputRef = useRef<HTMLInputElement>(null);
+
+  const captureFrameFromVideo = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const vid = document.createElement("video");
+    vid.preload = "metadata";
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.src = url;
+
+    vid.onloadedmetadata = () => {
+      const targetTime = Math.min(1, Math.max(0.1, (vid.duration || 1) * 0.15));
+      vid.currentTime = targetTime;
+    };
+
+    vid.onseeked = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 360;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+          setThumbnail(canvas.toDataURL("image/jpeg", 0.75));
+        }
+      } catch {
+        // Ignore capture failure
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    vid.onerror = () => {
+      URL.revokeObjectURL(url);
+    };
+  };
+
+  const handleThumbnailFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 360;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setThumbnail(canvas.toDataURL("image/jpeg", 0.8));
+        }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.src = url;
+  };
 
   const handlefilechange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -33,6 +92,7 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
         return;
       }
       setVideoFile(file);
+      captureFrameFromVideo(file);
       const filename = file.name;
       if (!videoTitle) {
         setVideoTitle(filename);
@@ -47,11 +107,15 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
     setMinTier("Bronze");
     setIsCourse(false);
     setCourseTitle("");
+    setThumbnail("");
     setIsUploading(false);
     setUploadProgress(0);
     setUploadComplete(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+    if (thumbInputRef.current) {
+      thumbInputRef.current.value = "";
     }
   };
 
@@ -77,6 +141,9 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
     formdata.append("isCourse", String(isCourse));
     formdata.append("courseTitle", courseTitle);
     formdata.append("category", isCourse ? "Courses" : isPremium ? "Premium Exclusive" : "All");
+    if (thumbnail) {
+      formdata.append("thumbnail", thumbnail);
+    }
 
     try {
       setIsUploading(true);
@@ -160,6 +227,51 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
                   disabled={isUploading || uploadComplete}
                   className="mt-1 bg-white"
                 />
+              </div>
+
+              {/* Thumbnail Preview & Custom Picker */}
+              <div className="space-y-2">
+                <Label>Thumbnail</Label>
+                <div className="flex items-center gap-4">
+                  <div className="w-40 aspect-video rounded-md overflow-hidden bg-gray-200 border border-gray-300 flex items-center justify-center shrink-0">
+                    {thumbnail ? (
+                      <img src={thumbnail} alt="Thumbnail preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-gray-400" />
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <input
+                      ref={thumbInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleThumbnailFile}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isUploading || uploadComplete}
+                      onClick={() => thumbInputRef.current?.click()}
+                      className="text-xs"
+                    >
+                      {thumbnail ? "Change Thumbnail" : "Upload Thumbnail"}
+                    </Button>
+                    {videoFile && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={isUploading || uploadComplete}
+                        onClick={() => captureFrameFromVideo(videoFile)}
+                        className="text-xs justify-start px-2"
+                      >
+                        Auto-capture from video
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Premium Video Configuration */}

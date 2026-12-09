@@ -53,6 +53,7 @@ interface VideoPlayerProps {
     isCourse?: boolean;
     courseTitle?: string;
     previewDuration?: number;
+    thumbnail?: string;
     subtitles?: VideoSubtitleTrack[];
   };
   nextVideo?: NextVideoItem | null;
@@ -762,7 +763,7 @@ export default function VideoPlayer({
           }}
           onWaiting={() => setIsBuffering(true)}
           onCanPlay={() => setIsBuffering(false)}
-          poster={`/placeholder.svg?height=480&width=854`}
+          poster={video?.thumbnail || `/placeholder.svg?height=480&width=854`}
         >
           <source src={videoSrc} type="video/mp4" />
           {video?.subtitles?.map((track, idx) => (

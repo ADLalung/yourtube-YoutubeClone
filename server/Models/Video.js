@@ -20,6 +20,7 @@ const videoSchema = mongoose.Schema(
     isCourse: { type: Boolean, default: false },
     courseTitle: { type: String, default: "" },
     previewDuration: { type: Number, default: 30 }, // In seconds
+    thumbnail: { type: String, default: "" },
     resolutionsAvailable: {
       type: [String],
       default: ["360p", "480p", "720p", "1080p"],

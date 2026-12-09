@@ -27,6 +27,7 @@ export const uploadvideo = async (req, res) => {
         isCourse: req.body.isCourse === "true" || req.body.isCourse === true,
         courseTitle: req.body.courseTitle || "",
         previewDuration: Number(req.body.previewDuration) || 30,
+        thumbnail: req.body.thumbnail || "",
       });
       await file.save();
       return res.status(201).json("file uploaded successfully");

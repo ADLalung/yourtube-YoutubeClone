@@ -23,6 +23,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import axiosInstance from "@/lib/axiosinstance";
 import { useUser } from "@/lib/AuthContext";
+import VideoThumbnail from "@/components/VideoThumbnail";
 
 const statusIcon: Record<string, any> = {
   completed: <CheckCircle className="w-4 h-4 text-green-500" />,
@@ -195,10 +196,7 @@ export default function DownloadedContent() {
           <div key={item._id} className="flex gap-4 group">
             <Link href={`/watch/${item.videoid?._id}`} className="flex-shrink-0">
               <div className="relative w-40 aspect-video bg-gray-100 rounded overflow-hidden">
-                <video
-                  src={`${process.env.NEXT_PUBLIC_BACKEND_URL}/${item.videoid?.filepath}`}
-                  className="object-cover group-hover:scale-105 transition-transform duration-200 w-full h-full"
-                />
+                <VideoThumbnail video={item.videoid} />
               </div>
             </Link>
 

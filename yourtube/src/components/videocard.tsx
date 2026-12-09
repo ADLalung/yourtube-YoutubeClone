@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Avatar, AvatarFallback } from "./ui/avatar";
 import { Crown, Sparkles, BookOpen } from "lucide-react";
+import VideoThumbnail from "./VideoThumbnail";
 
 export default function VideoCard({ video }: any) {
   const isPremium = Boolean(video?.isPremium);
@@ -17,10 +18,7 @@ export default function VideoCard({ video }: any) {
     <Link href={`/watch/${video?._id}`} className="group">
       <div className="space-y-3">
         <div className="relative aspect-video rounded-lg overflow-hidden bg-muted">
-          <video
-            src={`${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}/${video?.filepath}`}
-            className="object-cover group-hover:scale-105 transition-transform duration-200 w-full h-full"
-          />
+          <VideoThumbnail video={video} />
 
           {/* Premium / Exclusive Course Badges */}
           {isPremium && (
