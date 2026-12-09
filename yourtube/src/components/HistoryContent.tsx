@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { MoreVertical, X, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,42 +13,48 @@ import {
 import axiosInstance from "@/lib/axiosinstance";
 import { useUser } from "@/lib/AuthContext";
 
+function safeTimeAgo(value: unknown): string {
+  if (!value) return "recently";
+  const d = new Date(value as string | number | Date);
+  if (Number.isNaN(d.getTime())) return "recently";
+  return `${formatDistanceToNow(d)} ago`;
+}
+
 export default function HistoryContent() {
-  const [history, setHistory] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const { user } = useUser()
+  const [history, setHistory] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useUser();
 
   useEffect(() => {
-    if (user) {
-      loadHistory()
+    if (user?._id) {
+      loadHistory();
     } else {
-      setLoading(true)
+      setHistory([]);
+      setLoading(false);
     }
-  }, [user])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?._id]);
 
   const loadHistory = async () => {
-    if (!user) return
-
+    if (!user?._id) return;
+    setLoading(true);
     try {
-      const historyData = await axiosInstance.get(`/history/${user?._id}`)
-      setHistory(historyData.data)
+      const historyData = await axiosInstance.get(`/history/${user._id}`);
+      const list = Array.isArray(historyData.data) ? historyData.data : [];
+      setHistory(list.filter((item) => Boolean(item?.videoid?._id)));
     } catch (error) {
-      console.error("Error loading history:", error)
+      console.error("Error loading history:", error);
+      setHistory([]);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   };
-  if (loading) {
-    return <div>Loading history...</div>
-  }
 
   const handleRemoveFromHistory = async (historyId: string) => {
     try {
-      console.log("Removing from history:", historyId)
-
-      setHistory(history.filter((item) => item._id !== historyId))
+      setHistory((prev) => prev.filter((item) => item._id !== historyId));
     } catch (error) {
-      console.error("Error removing from history:", error)
+      console.error("Error removing from history:", error);
     }
   };
 
@@ -61,13 +66,19 @@ export default function HistoryContent() {
           Keep track of what you watch
         </h2>
         <p className="text-gray-600">
-          Watch history isn't viewable when signed out.
+          Watch history isn&apos;t viewable when signed out.
         </p>
       </div>
-    )
+    );
   }
 
-  if (history.length === 0) {
+  if (loading) {
+    return <div>Loading history...</div>;
+  }
+
+  const validHistory = history.filter((item) => Boolean(item?.videoid?._id));
+
+  if (validHistory.length === 0) {
     return (
       <div className="text-center py-12">
         <Clock className="w-16 h-16 mx-auto text-gray-400 mb-4" />
@@ -76,21 +87,21 @@ export default function HistoryContent() {
       </div>
     );
   }
-  const videos = "/video/vdo.mp4";
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-        <p className="text-sm text-gray-600">{history.length} videos</p>
+        <p className="text-sm text-gray-600">{validHistory.length} videos</p>
       </div>
 
       <div className="space-y-4">
-        {history.map((item) => (
+        {validHistory.map((item) => (
           <div key={item._id} className="flex gap-4 group">
             <Link href={`/watch/${item.videoid._id}`} className="flex-shrink-0">
               <div className="relative w-40 aspect-video bg-gray-100 rounded overflow-hidden">
                 <video
-                  src={`${process.env.NEXT_PUBLIC_BACKEND_URL}/${item.videoid?.filepath}`}
-                  className="object-cover group-hover:scale-105 transition-transform duration-200"
+                  src={`${process.env.NEXT_PUBLIC_BACKEND_URL}/${item.videoid?.filepath || ""}`}
+                  className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-200"
                 />
               </div>
             </Link>
@@ -98,30 +109,24 @@ export default function HistoryContent() {
             <div className="flex-1 min-w-0">
               <Link href={`/watch/${item.videoid._id}`}>
                 <h3 className="font-medium text-sm line-clamp-2 group-hover:text-blue-600 mb-1">
-                  {item.videoid.videotitle}
+                  {item.videoid.videotitle || "Untitled video"}
                 </h3>
               </Link>
               <p className="text-sm text-gray-600">
-                {item.videoid.videochanel}
+                {item.videoid.videochanel || "Channel"}
               </p>
               <p className="text-sm text-gray-600">
-                {item.videoid.views.toLocaleString()} views •{" "}
-                {formatDistanceToNow(new Date(item.videoid.createdAt))} ago
+                {(item.videoid.views ?? 0).toLocaleString()} views •{" "}
+                {safeTimeAgo(item.videoid.createdAt)}
               </p>
               <p className="text-xs text-gray-500 mt-1">
-                Added {formatDistanceToNow(new Date(item.createdAt))} ago
+                Watched {safeTimeAgo(item.createdAt)}
               </p>
             </div>
 
             <DropdownMenu>
-              <DropdownMenuTrigger>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="opacity-0 group-hover:opacity-100"
-                >
-                  <MoreVertical className="w-4 h-4" />
-                </Button>
+              <DropdownMenuTrigger className="opacity-0 group-hover:opacity-100 p-2 rounded-md hover:bg-gray-100 self-start">
+                <MoreVertical className="w-4 h-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
@@ -136,5 +141,5 @@ export default function HistoryContent() {
         ))}
       </div>
     </div>
-  )
+  );
 }

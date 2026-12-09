@@ -30,7 +30,7 @@ export const getallHistory = async (req, res) => {
         model: "videofiles",
       })
       .exec();
-    return res.status(200).json(historyvideo)
+    return res.status(200).json(historyvideo.filter((item) => Boolean(item.videoid)))
   } catch (error) {
     console.error(" Error:", error)
     return res.status(500).json({ message: "Something went wrong" })
