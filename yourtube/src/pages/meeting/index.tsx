@@ -1,20 +1,14 @@
-import Meeting from '@/components/Meeting'
+import React, { Suspense } from "react";
+import Meeting from "@/components/Meeting";
 
-import react, { useState, useEffect, Suspense } from 'react'
+const MeetingPage = () => {
+  return (
+    <main className="flex-1 min-h-screen bg-zinc-100">
+      <Suspense fallback={<div className="p-6 text-sm text-zinc-500">Loading meeting...</div>}>
+        <Meeting />
+      </Suspense>
+    </main>
+  );
+};
 
-const index = () => {
-    return (
-        <main className='flex-1 p-6'>
-            <div className='max-w-4xl'>
-            <h1 className='text-2xl font-bold mb-6'>Meet/Live</h1>
-
-            <Suspense fallback={ <div>Loading...</div> }>
-                <Meeting />
-            </Suspense>
-
-            </div>
-        </main>
-    )
-}
-
-export default index
+export default MeetingPage;

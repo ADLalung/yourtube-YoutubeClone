@@ -1,9 +1,11 @@
 import express from 'express';
+import http from 'http';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import bodyParser from 'body-parser';
 import mongoose from 'mongoose';
 import path from "path";
+import { initMeetingSocket } from './socket/meetingSocket.js';
 
 import userroutes from './routes/auth.js';
 import videoroutes from './routes/video.js';
@@ -18,6 +20,8 @@ import { ensurePlansInDb } from './controllers/subscription.js';
 
 dotenv.config();
 const app = express();
+const httpServer = http.createServer(app);
+initMeetingSocket(httpServer);
 
 app.set("trust proxy", true);
 app.use(cors());
@@ -101,8 +105,8 @@ if (DBURL) {
       await runSubscriptionLifecycleCheck();
       setInterval(runSubscriptionLifecycleCheck, 60 * 60 * 1000);
 
-      app.listen(PORT, "0.0.0.0", () => {
-        console.log(`✓ Server running on port ${PORT}`);
+      httpServer.listen(PORT, "0.0.0.0", () => {
+        console.log(`✓ Server running on port ${PORT} (HTTP + Socket.IO)`);
       });
     })
     .catch((error) => {
@@ -113,7 +117,7 @@ if (DBURL) {
 } else {
   // If DB_URL is not set, still start express for local testing / mock routes if desired
   console.warn("⚠️ Warning: DB_URL is not provided. Waiting for environment variables.");
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`✓ Server listening on port ${PORT} (Database pending connection)`);
   });
 }
