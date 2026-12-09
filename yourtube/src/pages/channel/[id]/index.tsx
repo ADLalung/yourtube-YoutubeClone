@@ -18,19 +18,27 @@ const index = () => {
   const [loading, setloading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>("videos");
 
+  const fetchvideo = async () => {
+    if (!id || typeof id !== "string") return;
+    try {
+      setloading(true);
+      const res = await axiosInstance.get("/video/getall");
+      const allVideos = res.data || [];
+      const channelVideos = allVideos.filter(
+        (v: any) => v.uploader && String(v.uploader) === String(id)
+      );
+      setvideo(channelVideos);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setloading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchvideo = async () => {
-      try {
-        const res = await axiosInstance.get("/video/getall");
-        setvideo(res.data || []);
-      } catch (error) {
-        console.log(error);
-      } finally {
-        setloading(false);
-      }
-    };
     fetchvideo();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const isOwner = Boolean(user && user._id && id && String(user._id) === String(id));
   const channel = user;
@@ -62,7 +70,11 @@ const index = () => {
           <>
             {isOwner && (
               <div className="px-4 py-4">
-                <VideoUploader channelId={id as string} channelName={channel?.channelname} />
+                <VideoUploader
+                  channelId={id as string}
+                  channelName={channel?.channelname || channel?.name || "Channel"}
+                  onUploadSuccess={fetchvideo}
+                />
               </div>
             )}
             <div className="px-4 pb-8">
