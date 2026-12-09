@@ -212,16 +212,21 @@ const StreamTile = ({
   isSelf = false,
   mirrored = false,
   audioOutputId,
+  iceState,
+  onRetryIce,
 }: {
   stream: MediaStream | null;
   participant: ParticipantInfo;
   isSelf?: boolean;
   mirrored?: boolean;
   audioOutputId?: string;
+  iceState?: RTCIceConnectionState;
+  onRetryIce?: () => void;
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isSpeaking = useAudioSpeaking(stream, participant.micOn);
   const [, setTrackVersion] = useState(0);
+  const [hasFrames, setHasFrames] = useState(false);
 
   useEffect(() => {
     if (!stream) return;
@@ -273,10 +278,28 @@ const StreamTile = ({
         autoPlay
         playsInline
         muted={isSelf}
+        onLoadedData={() => setHasFrames(true)}
+        onPlaying={() => setHasFrames(true)}
         className={`w-full h-full object-cover ${mirrored && !participant.screenSharing ? "-scale-x-100" : ""} ${
           showVideo ? "block" : "hidden"
         }`}
       />
+
+      {!isSelf && showVideo && !hasFrames && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-900/80 text-zinc-300 text-xs p-4 text-center">
+          <RefreshCw className={`h-5 w-5 ${iceState === "failed" ? "text-red-400" : "animate-spin text-zinc-400"}`} />
+          <span>
+            {iceState === "failed"
+              ? "Peer connection blocked (NAT/Firewall). TURN relay needed."
+              : `Connecting video (${iceState || "negotiating"})...`}
+          </span>
+          {onRetryIce && (iceState === "failed" || iceState === "disconnected") && (
+            <Button size="sm" variant="outline" onClick={onRetryIce} className="h-7 text-xs border-zinc-700 text-white">
+              Retry Connection
+            </Button>
+          )}
+        </div>
+      )}
 
       {!showVideo && (
         <div className="flex flex-col items-center justify-center gap-2 text-zinc-300">
@@ -373,6 +396,7 @@ export default function Meeting() {
   const pendingCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const [participants, setParticipants] = useState<ParticipantInfo[]>([]);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
+  const [iceStates, setIceStates] = useState<Record<string, RTCIceConnectionState>>({});
   const [roomStartedAt, setRoomStartedAt] = useState<number>(Date.now());
   const [callDuration, setCallDuration] = useState("00:00");
   const [roomLocked, setRoomLocked] = useState(false);
@@ -635,7 +659,9 @@ export default function Meeting() {
       };
 
       pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === "failed") {
+        const state = pc.iceConnectionState;
+        setIceStates((prev) => ({ ...prev, [targetSocketId]: state }));
+        if (state === "failed") {
           pc.restartIce();
         }
       };
@@ -1357,6 +1383,13 @@ export default function Meeting() {
                   stream={remoteStreams[p.socketId] || null}
                   participant={p}
                   audioOutputId={selectedAudioOut}
+                  iceState={iceStates[p.socketId]}
+                  onRetryIce={() => {
+                    const pc = peersRef.current.get(p.socketId);
+                    if (pc) {
+                      pc.restartIce();
+                    }
+                  }}
                 />
               ))}
             </div>
