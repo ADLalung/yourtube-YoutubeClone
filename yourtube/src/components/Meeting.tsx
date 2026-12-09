@@ -46,6 +46,9 @@ const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun3.l.google.com:19302" },
+    { urls: "stun:stun4.l.google.com:19302" },
   ],
 };
 
@@ -204,6 +207,24 @@ const StreamTile = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isSpeaking = useAudioSpeaking(stream, participant.micOn);
+  const [, setTrackVersion] = useState(0);
+
+  useEffect(() => {
+    if (!stream) return;
+    const onTrackChange = () => setTrackVersion((v) => v + 1);
+    stream.addEventListener("addtrack", onTrackChange);
+    stream.addEventListener("removetrack", onTrackChange);
+    return () => {
+      stream.removeEventListener("addtrack", onTrackChange);
+      stream.removeEventListener("removetrack", onTrackChange);
+    };
+  }, [stream]);
+
+  const showVideo = Boolean(
+    stream &&
+      (participant.camOn || participant.screenSharing) &&
+      stream.getVideoTracks().length > 0
+  );
 
   useEffect(() => {
     const el = videoRef.current;
@@ -211,14 +232,15 @@ const StreamTile = ({
     if (el.srcObject !== stream) {
       el.srcObject = stream;
     }
+    if (stream) {
+      el.play().catch(() => {});
+    }
     if (!isSelf && audioOutputId && typeof (el as HTMLVideoElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId === "function") {
       (el as HTMLVideoElement & { setSinkId: (id: string) => Promise<void> })
         .setSinkId(audioOutputId)
         .catch(() => {});
     }
-  }, [stream, isSelf, audioOutputId]);
-
-  const showVideo = Boolean(stream && (participant.camOn || participant.screenSharing) && stream.getVideoTracks().length > 0);
+  }, [stream, showVideo, isSelf, audioOutputId]);
 
   return (
     <div
@@ -328,6 +350,7 @@ export default function Meeting() {
   // Signaling & Peers State
   const socketRef = useRef<Socket | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const pendingCandidatesRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const [participants, setParticipants] = useState<ParticipantInfo[]>([]);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   const [roomStartedAt, setRoomStartedAt] = useState<number>(Date.now());
@@ -547,15 +570,18 @@ export default function Meeting() {
       const activeStream = localStreamRef.current;
       const activeScreen = screenStreamRef.current;
 
-      if (activeStream) {
-        activeStream.getAudioTracks().forEach((track) => {
-          pc.addTrack(track, activeStream);
-        });
+      const audioTracks = activeStream ? activeStream.getAudioTracks() : [];
+      if (audioTracks.length > 0) {
+        audioTracks.forEach((track) => pc.addTrack(track, activeStream!));
+      } else {
+        pc.addTransceiver("audio", { direction: "recvonly" });
       }
 
       const videoTrack = activeScreen?.getVideoTracks()[0] || activeStream?.getVideoTracks()[0];
       if (videoTrack) {
         pc.addTrack(videoTrack, activeScreen || activeStream!);
+      } else {
+        pc.addTransceiver("video", { direction: "recvonly" });
       }
 
       pc.onicecandidate = (event) => {
@@ -568,13 +594,24 @@ export default function Meeting() {
       };
 
       pc.ontrack = (event) => {
-        const [remoteStream] = event.streams;
-        if (remoteStream) {
-          setRemoteStreams((prev) => ({
+        setRemoteStreams((prev) => {
+          const incomingStream = event.streams && event.streams[0];
+          if (incomingStream) {
+            return {
+              ...prev,
+              [targetSocketId]: new MediaStream(incomingStream.getTracks()),
+            };
+          }
+          const existing = prev[targetSocketId];
+          const tracks = existing ? [...existing.getTracks()] : [];
+          if (!tracks.some((t) => t.id === event.track.id)) {
+            tracks.push(event.track);
+          }
+          return {
             ...prev,
-            [targetSocketId]: remoteStream,
-          }));
-        }
+            [targetSocketId]: new MediaStream(tracks),
+          };
+        });
       };
 
       pc.oniceconnectionstatechange = () => {
@@ -608,6 +645,7 @@ export default function Meeting() {
       pc.close();
       peersRef.current.delete(targetSocketId);
     }
+    pendingCandidatesRef.current.delete(targetSocketId);
     setRemoteStreams((prev) => {
       const next = { ...prev };
       delete next[targetSocketId];
@@ -618,6 +656,7 @@ export default function Meeting() {
   const cleanupMeetingConnections = useCallback(() => {
     peersRef.current.forEach((pc) => pc.close());
     peersRef.current.clear();
+    pendingCandidatesRef.current.clear();
     setRemoteStreams({});
     setParticipants([]);
     socketRef.current?.disconnect();
@@ -743,10 +782,23 @@ export default function Meeting() {
         setParticipants((prev) => prev.filter((p) => p.socketId !== socketId));
       });
 
+      const flushPendingCandidates = async (peerId: string, pc: RTCPeerConnection) => {
+        const queued = pendingCandidatesRef.current.get(peerId) || [];
+        pendingCandidatesRef.current.delete(peerId);
+        for (const cand of queued) {
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(cand));
+          } catch {
+            // Ignore stale candidate
+          }
+        }
+      };
+
       socket.on("webrtc-offer", async ({ fromSocketId, offer }) => {
         const pc = createPeerConnection(fromSocketId, false);
         try {
           await pc.setRemoteDescription(new RTCSessionDescription(offer));
+          await flushPendingCandidates(fromSocketId, pc);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           socket.emit("webrtc-answer", {
@@ -763,14 +815,21 @@ export default function Meeting() {
         if (!pc) return;
         try {
           await pc.setRemoteDescription(new RTCSessionDescription(answer));
+          await flushPendingCandidates(fromSocketId, pc);
         } catch {
           // Ignore
         }
       });
 
       socket.on("webrtc-ice-candidate", async ({ fromSocketId, candidate }) => {
+        if (!candidate) return;
         const pc = peersRef.current.get(fromSocketId);
-        if (!pc || !candidate) return;
+        if (!pc || !pc.remoteDescription) {
+          const list = pendingCandidatesRef.current.get(fromSocketId) || [];
+          list.push(candidate);
+          pendingCandidatesRef.current.set(fromSocketId, list);
+          return;
+        }
         try {
           await pc.addIceCandidate(new RTCIceCandidate(candidate));
         } catch {
