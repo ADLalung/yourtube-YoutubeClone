@@ -133,7 +133,9 @@ export default function VideoPlayer({
   const requiredLevel = TIER_ORDER[minRequiredTier] || 0;
   const hasFullAccess = !isPremiumVideo || userLevel >= requiredLevel;
 
-  const videoSrc = `${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}/${video?.filepath}`;
+  const backendBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000").replace(/\/+$/, "");
+  const rawPath = (video?.filepath || "").replace(/^\/+/, "");
+  const videoSrc = rawPath.startsWith("http") ? rawPath : `${backendBase}/${rawPath}`;
   const progressStorageKey = `yt_watch_progress_${user?._id || "guest"}_${video?._id}`;
 
   // Quality & speed state
@@ -160,6 +162,7 @@ export default function VideoPlayer({
   const [showControls, setShowControls] = useState(true);
   const [isCompleted, setIsCompleted] = useState(false);
   const [osdText, setOsdText] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState<string | null>(null);
 
   // Timeline hover preview state
   const [hoverPreview, setHoverPreview] = useState<{
@@ -218,6 +221,7 @@ export default function VideoPlayer({
   useEffect(() => {
     setWatchSeconds(0);
     setPreviewExpired(false);
+    setVideoError(null);
     setCurrentTime(0);
     setDuration(0);
     setBufferedEnd(0);
@@ -762,10 +766,20 @@ export default function VideoPlayer({
             }
           }}
           onWaiting={() => setIsBuffering(true)}
-          onCanPlay={() => setIsBuffering(false)}
+          onCanPlay={() => {
+            setIsBuffering(false);
+            setVideoError(null);
+          }}
+          onError={() => {
+            setIsBuffering(false);
+            setIsPlaying(false);
+            setVideoError(
+              "Unable to load this video file. Please check your connection or re-upload if the server restarted."
+            );
+          }}
+          src={videoSrc}
           poster={video?.thumbnail || `/placeholder.svg?height=480&width=854`}
         >
-          <source src={videoSrc} type="video/mp4" />
           {video?.subtitles?.map((track, idx) => (
             <track
               key={`${track.srclang}-${idx}`}
@@ -795,8 +809,31 @@ export default function VideoPlayer({
           </div>
         )}
 
+        {/* Video Load Error Overlay */}
+        {videoError && (
+          <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center text-white z-25 space-y-3">
+            <p className="text-sm font-semibold text-red-400">Video Unavailable</p>
+            <p className="text-xs text-zinc-300 max-w-md">{videoError}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setVideoError(null);
+                if (videoRef.current) {
+                  videoRef.current.load();
+                  videoRef.current.play().catch(() => {});
+                }
+              }}
+              className="text-xs border-zinc-600 text-white hover:bg-zinc-800"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+              Retry
+            </Button>
+          </div>
+        )}
+
         {/* Center Play Button (when paused and no autoplay overlay) */}
-        {!previewExpired && !isPlaying && !isBuffering && autoplayCountdown === null && (
+        {!previewExpired && !videoError && !isPlaying && !isBuffering && autoplayCountdown === null && (
           <button
             type="button"
             aria-label="Play video"
