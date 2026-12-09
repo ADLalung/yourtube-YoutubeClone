@@ -74,6 +74,12 @@ const Header = ({ onMenuClick }: any) => {
     setMounted(true);
   }, []);
 
+  useEffect(() => {
+    if (router.pathname === "/search" && typeof router.query.q === "string") {
+      setSearchQuery(router.query.q);
+    }
+  }, [router.pathname, router.query.q]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -81,10 +87,33 @@ const Header = ({ onMenuClick }: any) => {
     }
   };
 
-  const handleKeypress = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleSearch(e as any);
+  const handleVoiceSearch = () => {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any })
+        .SpeechRecognition ||
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any })
+        .webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      toast.info("Voice search is not supported in this browser.");
+      return;
     }
+
+    const recognition = new SpeechRec();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.onresult = (event: any) => {
+      const transcript = event?.results?.[0]?.[0]?.transcript || "";
+      if (transcript.trim()) {
+        setSearchQuery(transcript.trim());
+        router.push(`/search?q=${encodeURIComponent(transcript.trim())}`);
+      }
+    };
+    recognition.onerror = () => {
+      toast.error("Could not capture voice input.");
+    };
+    recognition.start();
+    toast.info("Listening for search query...");
   };
 
   const handleThemeToggle = async () => {
@@ -126,7 +155,6 @@ const Header = ({ onMenuClick }: any) => {
             type="text"
             placeholder="Search videos"
             value={searchQuery}
-            onKeyPress={handleKeypress}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="bg-transparent rounded-l-full border-r-0 focus-visible:ring-0"
           />
@@ -137,7 +165,7 @@ const Header = ({ onMenuClick }: any) => {
             <Search className="w-5 h-5" />
           </Button>
         </div>
-        <Button variant="ghost" size="icon" className="rounded-full">
+        <Button type="button" variant="ghost" size="icon" onClick={handleVoiceSearch} title="Search with your voice" className="rounded-full">
           <Mic className="w-5 h-5" />
         </Button>
       </form>
